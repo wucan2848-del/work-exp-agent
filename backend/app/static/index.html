@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>工作经验积累 Agent</title>
+  <style>
+    :root { --bg:#f4f5f7; --panel:#fff; --ink:#1b1f24; --muted:#5c6570; --line:#d7dbe0; --accent:#1f4b8f; --hl:#eef3fb; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); }
+    .wrap { max-width:1280px; margin:0 auto; padding:20px; }
+    h1 { margin:0 0 4px; font-size:1.3rem; }
+    .sub { color:var(--muted); font-size:.9rem; margin-bottom:16px; }
+    .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:var(--panel); border:1px solid var(--line); padding:12px; border-radius:10px; margin-bottom:12px; }
+    label { display:flex; flex-direction:column; gap:4px; font-size:.8rem; color:var(--muted); flex:1; min-width:140px; }
+    input, textarea, select { font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; width:100%; }
+    textarea { min-height:120px; resize:vertical; }
+    .btn { padding:9px 14px; border-radius:8px; border:1px solid var(--line); background:var(--panel); cursor:pointer; white-space:nowrap; }
+    .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .grid { display:grid; grid-template-columns:1fr 1.4fr; gap:14px; }
+    @media(max-width:960px){ .grid{ grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; }
+    .card h2 { margin:0 0 10px; font-size:1rem; color:var(--accent); }
+    .err { background:#fff4f2; border:1px solid #f4c7c3; color:#b42318; padding:10px; border-radius:8px; margin-bottom:10px; }
+    .muted { color:var(--muted); font-size:.9rem; }
+    .tabs { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+    .tabs button { padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:var(--panel); cursor:pointer; }
+    .tabs button.on { border-color:var(--accent); color:var(--accent); font-weight:600; }
+    .out-split { display:grid; grid-template-columns:1fr 1fr; gap:12px; max-height:75vh; }
+    .out-main, .out-source { overflow:auto; max-height:75vh; }
+    .k-item { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; }
+    .k-actions { margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; }
+    .btn-sm { padding:4px 10px; font-size:.8rem; }
+    .hist-row { display:flex; align-items:center; gap:6px; }
+    .hist-row .hist-item { flex:1; }
+    .hist-del { color:#b42318; border-color:#f4c7c3; font-size:.75rem; padding:4px 8px; }
+    .kb-actions { margin-top:6px; display:flex; gap:6px; }
+    .src-btn { border:none; background:none; color:var(--accent); cursor:pointer; text-decoration:underline; padding:0; font:inherit; }
+    .k-quote { font-size:.85rem; color:var(--muted); margin-top:4px; }
+    .src-seg { border:1px solid var(--line); border-radius:8px; padding:8px; margin-bottom:8px; background:#fafbfc; }
+    .src-seg.hl { border-color:var(--accent); background:var(--hl); }
+    .src-head { font-weight:600; color:var(--accent); font-size:.85rem; }
+    .src-body { white-space:pre-wrap; font-size:.85rem; margin:4px 0 0; }
+    .src-img { max-width:100%; margin-top:8px; border:1px solid var(--line); border-radius:6px; }
+    pre.json { background:#0b1020; color:#e8eefc; padding:10px; border-radius:8px; overflow:auto; font-size:.8rem; }
+    .modal-mask { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; z-index:100; }
+    .modal-mask.show { display:flex; }
+    .modal { background:var(--panel); border-radius:12px; padding:20px; width:min(420px,92vw); box-shadow:0 8px 32px rgba(0,0,0,.15); }
+    .modal h3 { margin:0 0 12px; }
+    .kb-row { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; cursor:pointer; }
+    .kb-row:hover { background:var(--hl); }
+    .kb-meta { font-size:.8rem; color:var(--muted); margin-bottom:4px; }
+    .hist-layout { display:grid; grid-template-columns:260px 1fr; gap:12px; }
+    #histDetail { min-height:420px; }
+    #histDetail .out-split { display:grid; grid-template-columns:1fr 1fr; gap:12px; max-height:72vh; }
+    #histDetail .out-main, #histDetail .out-source { overflow:auto; max-height:72vh; }
+    .hist-item { display:block; width:100%; text-align:left; border:none; background:none; color:var(--accent); cursor:pointer; padding:6px 0; font:inherit; }
+    .hist-day { font-weight:600; margin:10px 0 4px; color:#0f766e; }
+    .tool-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:flex-end; }
+    .tool-row label { min-width:120px; flex:0 1 auto; }
+    .combo { display:flex; flex-direction:column; gap:6px; }
+    .combo select { cursor:pointer; background:#fff; }
+    .hint { font-size:.82rem; color:#0f766e; margin:0 0 8px; }
+    .k-item.sel { border-color:var(--accent); background:var(--hl); }
+    .k-pick { margin-right:8px; }
+    .refine-layout { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media(max-width:960px){ .refine-layout{ grid-template-columns:1fr; } }
+    .chat-log { max-height:360px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:10px; background:#fafbfc; }
+    .chat-bubble { margin-bottom:10px; padding:8px 10px; border-radius:8px; font-size:.9rem; white-space:pre-wrap; }
+    .chat-bubble.user { background:#e8f0fa; margin-left:20%; }
+    .chat-bubble.bot { background:#fff; border:1px solid var(--line); margin-right:12%; }
+    .preview-box { max-height:280px; overflow:auto; font-size:.85rem; }
+    .refine-ctx { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; background:#fafbfc; max-height:320px; overflow:auto; font-size:.88rem; }
+    .refine-ctx h4 { margin:12px 0 6px; font-size:.85rem; color:var(--accent); }
+    .refine-ctx h4:first-child { margin-top:0; }
+    .refine-ctx .ctx-k { border-left:3px solid var(--accent); padding-left:10px; margin-bottom:12px; }
+    .refine-ctx .ctx-src { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:10px; white-space:pre-wrap; line-height:1.5; }
+    .hist-page { display:flex; flex-direction:column; gap:12px; }
+    .hist-toolbar { padding:14px 16px; }
+    .lib-tabs { display:flex; gap:0; border-bottom:2px solid var(--line); margin-bottom:12px; }
+    .lib-tabs button { padding:10px 18px; border:none; background:none; cursor:pointer; font:inherit; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-2px; }
+    .lib-tabs button.on { color:var(--accent); font-weight:600; border-bottom-color:var(--accent); }
+    .filter-chips { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+    .filter-chips span.lbl { font-size:.82rem; color:var(--muted); margin-right:4px; }
+    .chip { padding:5px 12px; border-radius:20px; border:1px solid var(--line); background:#fff; cursor:pointer; font-size:.82rem; }
+    .chip.on { border-color:var(--accent); background:var(--hl); color:var(--accent); font-weight:600; }
+    .chip.cat-rules.on { border-color:#0d9488; background:#ecfdf5; color:#0f766e; }
+    .chip.cat-opt.on { border-color:#2563eb; background:#eff6ff; color:#1d4ed8; }
+    .chip.cat-eval.on { border-color:#d97706; background:#fffbeb; color:#b45309; }
+    .chip.cat-comm.on { border-color:#7c3aed; background:#f5f3ff; color:#6d28d9; }
+    .hist-main { display:grid; grid-template-columns:minmax(300px, 40%) 1fr; gap:14px; align-items:start; }
+    @media(max-width:1000px){ .hist-main{ grid-template-columns:1fr; } }
+    .hist-browse { max-height:78vh; display:flex; flex-direction:column; }
+    .hist-browse-scroll { flex:1; overflow:auto; min-height:200px; }
+    .hist-browse-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:.9rem; color:var(--muted); }
+    .ki-card { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; background:#fff; transition:border-color .15s; }
+    .ki-card:hover { border-color:#94a3b8; }
+    .ki-card.sel { border-color:var(--accent); background:var(--hl); }
+    .ki-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px; }
+    .ki-card-tag { font-size:.75rem; padding:2px 8px; border-radius:4px; background:#ecfdf5; color:#0f766e; white-space:nowrap; }
+    .ki-card-tag.opt { background:#eff6ff; color:#1d4ed8; }
+    .ki-card-tag.eval { background:#fffbeb; color:#b45309; }
+    .ki-card-tag.comm { background:#f5f3ff; color:#6d28d9; }
+    .ki-card-date { font-size:.8rem; color:var(--muted); }
+    .ki-card-body { font-size:.9rem; line-height:1.5; cursor:pointer; }
+    .ki-card-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .ki-mini-tag { font-size:.72rem; padding:2px 8px; border-radius:4px; background:#f1f5f9; color:#475569; }
+    .review-card { border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; background:#fff; cursor:pointer; }
+    .review-card:hover { background:var(--hl); }
+    .review-card h4 { margin:0 0 10px; font-size:1rem; }
+    .review-block { background:#f8fafc; border-radius:8px; padding:10px; margin-bottom:8px; font-size:.88rem; line-height:1.5; }
+    .review-block strong { display:block; font-size:.78rem; color:var(--accent); margin-bottom:4px; }
+    .hist-sessions-fold { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
+    .hist-sessions-fold summary { cursor:pointer; font-size:.85rem; color:var(--accent); font-weight:600; }
+    .hist-detail-panel { max-height:78vh; overflow:hidden; display:flex; flex-direction:column; }
+    .hist-detail-panel #histDetail { flex:1; overflow:auto; min-height:320px; }
+    .api-banner { background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:10px 14px; border-radius:10px; margin-bottom:12px; font-size:.9rem; }
+    .api-banner a { color:var(--accent); cursor:pointer; text-decoration:underline; }
+    .settings-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; max-width:900px; }
+    @media(max-width:760px){ .settings-grid{ grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>工作经验积累 Agent</h1>
+    <p class="sub">当日沉淀 · 完整记录检索 · 自备大模型 API Key 即可使用（费用自理）</p>
+
+    <div id="apiBanner" class="api-banner" style="display:none">
+      尚未配置大模型 API Key，无法生成内容。
+      <a onclick="switchTab('settings')">前往「模型配置」</a>
+      填写硅基流动 / DeepSeek / OpenAI 兼容密钥。
+    </div>
+
+    <div class="bar">
+      <label>公司（可选）
+        <div class="combo">
+          <select id="companySel" onchange="onPickSelect('companySel','company')">
+            <option value="">— 从历史选择 —</option>
+          </select>
+          <input id="company" placeholder="或在此输入新公司" />
+        </div>
+      </label>
+      <label>岗位（必填时可先选历史）
+        <div class="combo">
+          <select id="jobSel" onchange="onPickSelect('jobSel','job')">
+            <option value="">— 从历史选择 —</option>
+          </select>
+          <input id="job" placeholder="或在此输入新岗位" />
+        </div>
+      </label>
+      <button class="btn" type="button" onclick="saveProfile()">保存为默认</button>
+    </div>
+
+    <div class="tabs">
+      <button type="button" id="tabChat" class="on" onclick="switchTab('chat')">当日沉淀</button>
+      <button type="button" id="tabHist" onclick="switchTab('hist')">完整记录</button>
+      <button type="button" id="tabRefine" onclick="switchTab('refine')">修改建议</button>
+      <button type="button" id="tabSettings" onclick="switchTab('settings')">模型配置</button>
+    </div>
+
+    <div id="viewChat" class="grid">
+      <div class="card">
+        <h2>上传 / 输入</h2>
+        <label>工作日期
+          <input id="workDate" type="date" />
+        </label>
+        <textarea id="msg" placeholder="粘贴今日工作或上传 Word…" style="margin-top:8px"></textarea>
+        <p style="margin:10px 0"><input type="file" id="files" multiple accept=".pdf,.docx" /></p>
+        <button class="btn primary" id="submitBtn" type="button" onclick="onSubmitClick()">提交并生成</button>
+      </div>
+      <div class="card">
+        <h2>生成结果</h2>
+        <div id="err"></div>
+        <div id="out" class="muted">提交后在此查看</div>
+      </div>
+    </div>
+
+    <div id="viewSettings" style="display:none">
+      <div class="card settings-grid">
+        <div>
+          <h2>大模型 API（必填）</h2>
+          <p class="hint">密钥保存在本机数据目录 <code>user_llm_settings.json</code>，不会提交到 GitHub。大模型调用费用由您自行承担。</p>
+          <label>API Key
+            <input id="setApiKey" type="password" placeholder="sk-… 或硅基流动密钥" autocomplete="off" />
+          </label>
+          <p id="setKeyHint" class="muted" style="margin:6px 0 0;font-size:.82rem"></p>
+          <label style="margin-top:10px">API 地址（OpenAI 兼容）
+            <input id="setBaseUrl" placeholder="https://api.siliconflow.cn/v1" />
+          </label>
+          <label style="margin-top:10px">对话模型
+            <input id="setChatModel" placeholder="Qwen/Qwen2.5-7B-Instruct" />
+          </label>
+          <label style="margin-top:10px">向量模型（可填 none 关闭语义检索）
+            <input id="setEmbedModel" placeholder="BAAI/bge-small-zh-v1.5" />
+          </label>
+          <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn primary" onclick="saveLlmSettings()">保存配置</button>
+            <button type="button" class="btn" onclick="testLlmSettings()">测试连接</button>
+          </div>
+          <div id="setMsg" style="margin-top:10px"></div>
+        </div>
+        <div>
+          <h2>快速指引</h2>
+          <div class="hint" style="line-height:1.6">
+            <p><strong>硅基流动（国内推荐）</strong><br/>注册 <a href="https://cloud.siliconflow.cn" target="_blank" rel="noopener">cloud.siliconflow.cn</a> → 创建 API Key → 粘贴到左侧。</p>
+            <p><strong>DeepSeek 官方</strong><br/>地址 <code>https://api.deepseek.com/v1</code>，模型 <code>deepseek-chat</code>，向量模型填 <code>none</code>。</p>
+            <p><strong>OpenAI</strong><br/>地址 <code>https://api.openai.com/v1</code>，模型如 <code>gpt-4o-mini</code>。</p>
+            <p>也可在 <code>backend/.env</code> 中配置（适合服务器部署）；网页保存的配置优先于空的 .env。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="viewRefine" style="display:none">
+      <div class="refine-layout">
+        <div class="card">
+          <h2>修改建议对话</h2>
+          <p class="hint">在「完整记录」勾选知识点后进入。请先对照下方<strong>当前知识点</strong>与<strong>对应原文</strong>，再在对话框说明要如何拆分或合并。</p>
+          <div id="refineSelected" class="muted">未选择知识点</div>
+          <div id="refineContext" class="refine-ctx muted">进入修改建议后将显示选中条目与原文</div>
+          <div id="refineChat" class="chat-log" style="margin:10px 0"></div>
+          <textarea id="refineInput" placeholder="例如：S5 应拆成三条，分别对应五粮液/玉泽/杜蕾斯的教训…" style="min-height:72px"></textarea>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn primary" onclick="sendRefineMsg()">发送</button>
+            <button type="button" class="btn" onclick="confirmRefine()">确认并写回知识库</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>方案预览</h2>
+          <div id="refinePreview" class="preview-box muted">对话后将显示拟修改的知识点</div>
+          <h3 style="margin-top:14px;font-size:.95rem">已学习的拆解习惯</h3>
+          <div id="refineLessons" class="muted" style="font-size:.85rem">加载中…</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="viewHist" class="hist-page" style="display:none">
+      <div class="card hist-toolbar">
+        <div class="lib-tabs">
+          <button type="button" id="libBiz" class="on" onclick="setHistLib('business')">业务知识点库</button>
+          <button type="button" id="libPersonal" onclick="setHistLib('personal')">个人复盘沉淀库</button>
+        </div>
+        <div id="histCatChips" class="filter-chips">
+          <span class="lbl">筛选：</span>
+          <button type="button" class="chip on" data-cat="" onclick="pickHistCat('')">全部</button>
+          <button type="button" class="chip cat-rules" data-cat="business_rules" onclick="pickHistCat('business_rules')">业务规则层</button>
+          <button type="button" class="chip cat-opt" data-cat="optimization_methods" onclick="pickHistCat('optimization_methods')">优化方法层</button>
+          <button type="button" class="chip cat-eval" data-cat="evaluation" onclick="pickHistCat('evaluation')">效果评估层</button>
+          <button type="button" class="chip cat-comm" data-cat="communication" onclick="pickHistCat('communication')">沟通技巧层</button>
+        </div>
+        <div class="tool-row">
+          <label>关键词<input id="kbQ" placeholder="搜索知识点或复盘内容" onkeydown="if(event.key==='Enter')refreshHistBrowse()" /></label>
+          <label id="lblKbPool">时效
+            <select id="kbPool">
+              <option value="">全部</option>
+              <option value="short">短期（90天内）</option>
+              <option value="long">长期</option>
+            </select>
+          </label>
+          <label>起<input id="kbFrom" type="date" /></label>
+          <label>止<input id="kbTo" type="date" /></label>
+          <button class="btn primary" type="button" onclick="refreshHistBrowse()">查询</button>
+          <button class="btn" type="button" id="btnSyncIndex" onclick="syncKnowledgeIndex()">同步索引</button>
+          <button class="btn" type="button" onclick="clearKbDates()">清除日期</button>
+        </div>
+        <select id="kbCat" style="display:none" aria-hidden="true">
+          <option value="">全部四层</option>
+          <option value="business_rules">业务规则层</option>
+          <option value="optimization_methods">优化方法层</option>
+          <option value="evaluation">效果评估层</option>
+          <option value="communication">沟通技巧层</option>
+        </select>
+      </div>
+      <div class="hist-main">
+        <div class="card hist-browse">
+          <div class="hist-browse-head">
+            <span id="histBrowseTitle">知识索引</span>
+            <span id="histBrowseMeta"></span>
+          </div>
+          <div class="hist-browse-scroll">
+            <div id="histBrowseList" class="muted">选择库类型后点「查询」</div>
+          </div>
+          <details class="hist-sessions-fold" open>
+            <summary>按日期 · 沉淀批次（📄 Word / 📝 短文字）</summary>
+            <button class="btn btn-sm" type="button" onclick="loadHistory()" style="margin:6px 0">刷新批次</button>
+            <div id="histList"></div>
+          </details>
+        </div>
+        <div class="card hist-detail-panel">
+          <h2 style="margin:0 0 8px;font-size:1rem;color:var(--accent)">沉淀详情</h2>
+          <p class="hint" style="margin-top:0">点击索引卡片或下方批次，右侧显示完整知识点、复盘与原文分段。</p>
+          <div id="histDetail" class="muted">请从左侧选择一条</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modalMask" class="modal-mask">
+    <div class="modal">
+      <h3>请补全必填信息</h3>
+      <p class="muted">工作日期与岗位为必填，可从下拉选择历史输入。</p>
+      <label>工作日期（必填）
+        <input id="mDate" type="date" required />
+      </label>
+      <label style="margin-top:10px">岗位（必填）
+        <div class="combo">
+          <select id="mJobSel" onchange="onPickSelect('mJobSel','mJob')">
+            <option value="">— 从历史选择 —</option>
+          </select>
+          <input id="mJob" required />
+        </div>
+      </label>
+      <label style="margin-top:10px">公司（可选）
+        <div class="combo">
+          <select id="mCompanySel" onchange="onPickSelect('mCompanySel','mCompany')">
+            <option value="">— 从历史选择 —</option>
+          </select>
+          <input id="mCompany" />
+        </div>
+      </label>
+      <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end">
+        <button class="btn" type="button" onclick="closeModal()">取消</button>
+        <button class="btn primary" type="button" onclick="confirmModalSubmit()">确认并生成</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CAT_LABEL = {
+      business_rules: '业务规则层',
+      optimization_methods: '优化方法层',
+      evaluation: '效果评估层',
+      communication: '沟通技巧层',
+    };
+    let activeSrc = null;
+    let lastData = null;
+    let currentSessionId = null;
+    let resultTarget = 'out';
+    let activeTab = 'chat';
+    let selectedKiIds = new Set();
+    let refineThreadId = null;
+    let refineSessionId = null;
+    let refineContextDisplay = null;
+    let suggestions = { companies: [], job_titles: [] };
+    let histLibMode = 'business';
+
+    function switchTab(t) {
+      activeTab = t;
+      document.getElementById('viewChat').style.display = t === 'chat' ? 'grid' : 'none';
+      document.getElementById('viewHist').style.display = t === 'hist' ? 'flex' : 'none';
+      document.getElementById('viewRefine').style.display = t === 'refine' ? 'block' : 'none';
+      document.getElementById('viewSettings').style.display = t === 'settings' ? 'block' : 'none';
+      document.getElementById('tabChat').classList.toggle('on', t === 'chat');
+      document.getElementById('tabHist').classList.toggle('on', t === 'hist');
+      document.getElementById('tabRefine').classList.toggle('on', t === 'refine');
+      document.getElementById('tabSettings').classList.toggle('on', t === 'settings');
+      if (t === 'chat') clearKiSelect();
+      if (t === 'hist') { loadHistory(); refreshHistBrowse(); }
+      if (t === 'refine') loadRefineLessons();
+      if (t === 'settings') loadLlmSettings();
+      updateKiSelectBar();
+    }
+
+    async function loadLlmSettings() {
+      try {
+        const r = await fetch('/api/settings/llm');
+        const s = await r.json();
+        document.getElementById('setBaseUrl').value = s.base_url || 'https://api.siliconflow.cn/v1';
+        document.getElementById('setChatModel').value = s.chat_model || 'Qwen/Qwen2.5-7B-Instruct';
+        document.getElementById('setEmbedModel').value = s.embed_model || 'BAAI/bge-small-zh-v1.5';
+        document.getElementById('setApiKey').value = '';
+        document.getElementById('setApiKey').placeholder = s.configured
+          ? '已配置 ' + (s.api_key_masked || '****') + '，留空则不修改'
+          : 'sk-… 或硅基流动密钥';
+        const src = { ui: '网页已保存', env: '来自 .env 文件', none: '未配置' }[s.source] || s.source;
+        document.getElementById('setKeyHint').textContent = '状态：' + (s.configured ? '已配置' : '未配置') + ' · ' + src;
+        updateApiBanner(s.configured);
+      } catch (_) {}
+    }
+
+    async function saveLlmSettings() {
+      const msg = document.getElementById('setMsg');
+      msg.innerHTML = '';
+      const body = {
+        api_key: document.getElementById('setApiKey').value.trim(),
+        base_url: document.getElementById('setBaseUrl').value.trim(),
+        chat_model: document.getElementById('setChatModel').value.trim(),
+        embed_model: document.getElementById('setEmbedModel').value.trim(),
+      };
+      try {
+        const r = await fetch('/api/settings/llm', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const { ok, data } = await parseApiJson(r);
+        if (!ok) throw new Error(data.detail || '保存失败');
+        msg.innerHTML = '<p class="hint">已保存</p>';
+        await loadLlmSettings();
+      } catch (e) {
+        msg.innerHTML = '<div class="err">' + esc(String(e.message || e)) + '</div>';
+      }
+    }
+
+    async function testLlmSettings() {
+      const msg = document.getElementById('setMsg');
+      msg.innerHTML = '<p class="muted">测试中…</p>';
+      const body = {
+        api_key: document.getElementById('setApiKey').value.trim(),
+        base_url: document.getElementById('setBaseUrl').value.trim(),
+        chat_model: document.getElementById('setChatModel').value.trim(),
+      };
+      try {
+        const r = await fetch('/api/settings/llm/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const { ok, data } = await parseApiJson(r);
+        if (!ok) throw new Error(data.detail || '测试失败');
+        msg.innerHTML = '<p class="hint">连接成功，模型回复：' + esc(data.reply_preview || 'OK') + '</p>';
+      } catch (e) {
+        msg.innerHTML = '<div class="err">' + esc(String(e.message || e)) + '</div>';
+      }
+    }
+
+    function updateApiBanner(configured) {
+      document.getElementById('apiBanner').style.display = configured ? 'none' : 'block';
+    }
+
+    async function checkApiConfigured() {
+      try {
+        const r = await fetch('/api/health');
+        const h = await r.json();
+        updateApiBanner(h.api_configured);
+      } catch (_) {
+        updateApiBanner(false);
+      }
+    }
+
+    function setHistLib(mode) {
+      histLibMode = mode;
+      document.getElementById('libBiz').classList.toggle('on', mode === 'business');
+      document.getElementById('libPersonal').classList.toggle('on', mode === 'personal');
+      document.getElementById('histCatChips').style.display = mode === 'business' ? 'flex' : 'none';
+      document.getElementById('btnSyncIndex').style.display = mode === 'business' ? '' : 'none';
+      document.getElementById('lblKbPool').style.display = mode === 'business' ? '' : 'none';
+      document.getElementById('histBrowseTitle').textContent = mode === 'business' ? '知识索引' : '复盘索引';
+      if (mode === 'personal') clearKiSelect();
+      refreshHistBrowse();
+    }
+
+    function pickHistCat(cat) {
+      document.getElementById('kbCat').value = cat;
+      document.querySelectorAll('#histCatChips .chip').forEach(el => {
+        el.classList.toggle('on', el.getAttribute('data-cat') === cat);
+      });
+      refreshHistBrowse();
+    }
+
+    function refreshHistBrowse() {
+      if (histLibMode === 'personal') loadPersonalBrowse();
+      else loadKnowledge();
+    }
+
+    function catTagClass(cat) {
+      if (cat === 'optimization_methods') return 'opt';
+      if (cat === 'evaluation') return 'eval';
+      if (cat === 'communication') return 'comm';
+      return '';
+    }
+
+    function toggleKiSelect(id, checked) {
+      if (activeTab !== 'hist' || histLibMode !== 'business') return;
+      if (checked) selectedKiIds.add(id); else selectedKiIds.delete(id);
+      updateKiSelectBar();
+      document.querySelectorAll('.k-item[data-kiid], .ki-card[data-kiid]').forEach(el => {
+        el.classList.toggle('sel', selectedKiIds.has(el.getAttribute('data-kiid')));
+      });
+    }
+
+    function updateKiSelectBar() {
+      const n = selectedKiIds.size;
+      let bar = document.getElementById('kiSelectBar');
+      if (!bar) {
+        bar = document.createElement('p');
+        bar.id = 'kiSelectBar';
+        bar.className = 'hint';
+        bar.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap';
+        const tabs = document.querySelector('.tabs');
+        tabs.parentNode.insertBefore(bar, tabs.nextSibling);
+      }
+      const show = activeTab === 'hist' && histLibMode === 'business';
+      bar.style.display = show ? 'flex' : 'none';
+      if (!show) return;
+      bar.innerHTML = `已选 <strong>${n}</strong> 条知识点 ` +
+        `<button type="button" class="btn primary btn-sm" ${n ? '' : 'disabled'} onclick="enterRefinement()">进入修改建议</button>` +
+        (n ? ` <button type="button" class="btn btn-sm" onclick="clearKiSelect()">清空选择</button>` : '');
+    }
+
+    function clearKiSelect() {
+      selectedKiIds.clear();
+      document.querySelectorAll('.k-pick').forEach(c => { c.checked = false; });
+      document.querySelectorAll('.k-item[data-kiid]').forEach(el => el.classList.remove('sel'));
+      updateKiSelectBar();
+    }
+
+    async function enterRefinement() {
+      if (!selectedKiIds.size) { alert('请先勾选知识点'); return; }
+      const firstId = [...selectedKiIds][0];
+      let sessionId = currentSessionId;
+      if (!sessionId) {
+        const it = await (await fetch('/api/knowledge/items/' + firstId + '/trace')).json();
+        sessionId = it.session_id;
+      }
+      if (!sessionId) { alert('无法确定所属沉淀记录'); return; }
+      refineSessionId = sessionId;
+      try {
+        const r = await fetch('/api/refinement/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId, item_ids: [...selectedKiIds] }),
+        });
+        const { ok, data } = await parseApiJson(r);
+        if (!ok) throw new Error(data.detail || '启动失败');
+        refineThreadId = data.thread_id;
+        refineContextDisplay = data.context_display || null;
+        document.getElementById('refineSelected').textContent = `已选 ${selectedKiIds.size} 条 · ${sessionId.slice(0,8)}…`;
+        renderRefineContext(refineContextDisplay);
+        renderRefineChat([{ role: 'assistant', content: data.assistant_message || '' }]);
+        renderRefinePreviewFull(data);
+        switchTab('refine');
+      } catch (e) {
+        alert(String(e.message || e));
+      }
+    }
+
+    function renderRefineChat(messages) {
+      const el = document.getElementById('refineChat');
+      el.innerHTML = (messages || []).map(m =>
+        `<div class="chat-bubble ${m.role === 'user' ? 'user' : 'bot'}">${esc(m.content)}</div>`
+      ).join('');
+      el.scrollTop = el.scrollHeight;
+    }
+
+    async function sendRefineMsg() {
+      if (!refineThreadId) { alert('请先「进入修改建议」'); return; }
+      const input = document.getElementById('refineInput');
+      const msg = input.value.trim();
+      if (!msg) return;
+      const btn = document.querySelector('#viewRefine .btn.primary');
+      if (btn) btn.disabled = true;
+      const chatEl = document.getElementById('refineChat');
+      const prevHtml = chatEl.innerHTML;
+      chatEl.insertAdjacentHTML('beforeend', `<div class="chat-bubble user">${esc(msg)}</div>`);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      input.value = '';
+      try {
+        const r = await fetch('/api/refinement/' + refineThreadId + '/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: msg }),
+        });
+        const { ok, data } = await parseApiJson(r);
+        if (!ok) throw new Error(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data));
+        const tr = await fetch('/api/refinement/' + refineThreadId);
+        const fullWrap = await parseApiJson(tr);
+        if (fullWrap.ok && fullWrap.data.context_display) {
+          refineContextDisplay = fullWrap.data.context_display;
+          renderRefineContext(refineContextDisplay);
+        }
+        if (fullWrap.ok && fullWrap.data.messages) {
+          renderRefineChat(fullWrap.data.messages);
+        } else {
+          chatEl.insertAdjacentHTML('beforeend',
+            `<div class="chat-bubble bot">${esc(data.assistant_message || '')}</div>`);
+        }
+        renderRefinePreviewFull({
+          proposed_preview: data.proposed_preview,
+          lesson_draft: data.lesson_draft,
+          ready_to_confirm: data.ready_to_confirm,
+        });
+      } catch (e) {
+        chatEl.innerHTML = prevHtml;
+        input.value = msg;
+        alert(String(e.message || e));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function confirmRefine() {
+      if (!refineThreadId) { alert('无进行中的修改对话'); return; }
+      if (!confirm('确认将当前方案写回知识库，并保存本次拆解教训？')) return;
+      try {
+        const r = await fetch('/api/refinement/' + refineThreadId + '/confirm', { method: 'POST' });
+        const { ok, data } = await parseApiJson(r);
+        if (!ok) throw new Error(data.detail || '写回失败');
+        alert('已写回知识库' + (data.lesson_saved ? '，并已记录拆解习惯' : ''));
+        clearKiSelect();
+        refineThreadId = null;
+        if (refineSessionId) await openHistory(refineSessionId);
+        loadRefineLessons();
+      } catch (e) {
+        alert(String(e.message || e));
+      }
+    }
+
+    async function loadRefineLessons() {
+      try {
+        const r = await fetch('/api/refinement/lessons');
+        const data = await r.json();
+        const el = document.getElementById('refineLessons');
+        if (!data.items || !data.items.length) {
+          el.innerHTML = '暂无，确认修改后会自动积累';
+          return;
+        }
+        el.innerHTML = data.items.map(l => `<p>· ${esc(l.rule_text)}</p>`).join('');
+      } catch (_) {
+        document.getElementById('refineLessons').textContent = '加载失败';
+      }
+    }
+
+    function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    async function parseApiJson(r) {
+      const text = await r.text();
+      if (!text || !text.trim()) {
+        return { ok: r.ok, data: { detail: r.ok ? {} : `服务器返回空响应 (HTTP ${r.status})` } };
+      }
+      try {
+        return { ok: r.ok, data: JSON.parse(text) };
+      } catch {
+        return { ok: false, data: { detail: text.slice(0, 400) || `HTTP ${r.status}` } };
+      }
+    }
+
+    function renderRefineContext(ctx) {
+      const el = document.getElementById('refineContext');
+      if (!ctx || !ctx.selected_items || !ctx.selected_items.length) {
+        el.innerHTML = '<p class="muted">暂无上下文</p>';
+        return;
+      }
+      let h = `<p class="muted" style="margin:0 0 8px">工作日期 ${esc(ctx.day || '')} · 共 ${ctx.selected_items.length} 条</p>`;
+      h += '<h4>一、当前知识点（库中现状）</h4>';
+      ctx.selected_items.forEach(it => {
+        h += `<div class="ctx-k">`;
+        h += `<div><strong>${esc(it.category_label || it.category)}</strong>`;
+        if (it.source_index) h += ` · 关联 <code>[S${it.source_index}]</code>`;
+        h += `</div>`;
+        h += `<p style="margin:6px 0">${esc(it.text)}</p>`;
+        if (it.source_quote) h += `<p class="k-quote" style="margin:0">摘录：「${esc(it.source_quote)}」</p>`;
+        h += `</div>`;
+      });
+      const segs = ctx.source_segments || [];
+      if (segs.length) {
+        h += '<h4>二、对应原文分段（完整）</h4>';
+        segs.forEach(s => {
+          const imgs = (s.images || []).map(img => img.url ? `<img class="src-img" src="${img.url}"/>` : '').join('');
+          h += `<div class="ctx-src"><div class="src-head">[S${s.index}]${s.label ? ' · ' + esc(s.label) : ''}</div>`;
+          h += esc(s.text || '');
+          h += imgs + `</div>`;
+        });
+      } else {
+        h += '<p class="muted">未找到分段原文，请在「完整记录」右侧查看输入原文。</p>';
+      }
+      el.innerHTML = h;
+    }
+
+    function renderRefinePreviewFull(data) {
+      const el = document.getElementById('refinePreview');
+      let h = '';
+      if (data.lesson_draft) {
+        h += `<p class="hint"><strong>拟沉淀的拆解习惯：</strong>${esc(data.lesson_draft)}</p>`;
+      }
+      const pk = data.proposed_preview || data.proposed_knowledge;
+      if (!pk) {
+        el.innerHTML = h + '<p class="muted">方案生成中，请继续对话或稍候重试</p>';
+        return;
+      }
+      for (const [key, label] of Object.entries(CAT_LABEL)) {
+        const arr = pk[key] || [];
+        if (!arr.length) continue;
+        h += `<h4>${label}</h4>`;
+        arr.forEach(x => {
+          const t = typeof x === 'string' ? x : (x.text || '');
+          const si = x.source_index ? ` [S${x.source_index}]` : '';
+          h += `<p>· ${esc(t)}${si}</p>`;
+          if (x.source_quote) h += `<p class="k-quote">「${esc(x.source_quote)}」</p>`;
+        });
+      }
+      el.innerHTML = h || '<p class="muted">（空）</p>';
+      if (data.ready_to_confirm) {
+        el.insertAdjacentHTML('afterbegin', '<p class="hint">可核对后点「确认并写回知识库」</p>');
+      }
+    }
+
+    function rebuildSelect(selId, items, inputId) {
+      const sel = document.getElementById(selId);
+      const cur = (document.getElementById(inputId).value || '').trim();
+      sel.innerHTML = '<option value="">— 从历史选择 —</option>';
+      (items || []).forEach(v => {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = v;
+        if (v === cur) o.selected = true;
+        sel.appendChild(o);
+      });
+      const custom = document.createElement('option');
+      custom.value = '__custom__';
+      custom.textContent = '手动输入…';
+      sel.appendChild(custom);
+    }
+
+    function onPickSelect(selId, inputId) {
+      const sel = document.getElementById(selId);
+      if (sel.value === '__custom__') {
+        sel.value = '';
+        document.getElementById(inputId).focus();
+        return;
+      }
+      if (sel.value) document.getElementById(inputId).value = sel.value;
+    }
+
+    function fillSelects() {
+      rebuildSelect('companySel', suggestions.companies, 'company');
+      rebuildSelect('jobSel', suggestions.job_titles, 'job');
+      rebuildSelect('mCompanySel', suggestions.companies, 'mCompany');
+      rebuildSelect('mJobSel', suggestions.job_titles, 'mJob');
+    }
+
+    async function loadSuggestions() {
+      const r = await fetch('/api/profile/suggestions');
+      suggestions = await r.json();
+      fillSelects();
+    }
+
+    async function loadProfile() {
+      const r = await fetch('/api/profile');
+      const p = await r.json();
+      document.getElementById('company').value = p.company || '';
+      document.getElementById('job').value = p.job_title || '';
+      if (!document.getElementById('workDate').value) {
+        document.getElementById('workDate').value = new Date().toISOString().slice(0, 10);
+      }
+      fillSelects();
+    }
+
+    function clearKbDates() {
+      document.getElementById('kbFrom').value = '';
+      document.getElementById('kbTo').value = '';
+      refreshHistBrowse();
+    }
+
+    async function saveProfile() {
+      await fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          company: document.getElementById('company').value.trim(),
+          job_title: document.getElementById('job').value.trim(),
+          industry: '',
+        }),
+      });
+      await loadSuggestions();
+      alert('已保存为默认，下次下拉可选');
+    }
+
+    function needsModalBeforeSubmit() {
+      const job = document.getElementById('job').value.trim();
+      const date = document.getElementById('workDate').value;
+      return !date || !job;
+    }
+
+    function openModal() {
+      document.getElementById('mDate').value = document.getElementById('workDate').value || new Date().toISOString().slice(0, 10);
+      document.getElementById('mJob').value = document.getElementById('job').value.trim();
+      document.getElementById('mCompany').value = document.getElementById('company').value.trim();
+      document.getElementById('modalMask').classList.add('show');
+    }
+
+    function closeModal() {
+      document.getElementById('modalMask').classList.remove('show');
+    }
+
+    function onSubmitClick() {
+      if (needsModalBeforeSubmit()) {
+        openModal();
+        return;
+      }
+      doSubmit(false);
+    }
+
+    function confirmModalSubmit() {
+      const d = document.getElementById('mDate').value;
+      const j = document.getElementById('mJob').value.trim();
+      if (!d || !j) {
+        alert('请填写工作日期和岗位');
+        return;
+      }
+      document.getElementById('workDate').value = d;
+      document.getElementById('job').value = j;
+      document.getElementById('company').value = document.getElementById('mCompany').value.trim();
+      closeModal();
+      doSubmit(true);
+    }
+
+    async function doSubmit(fromModal) {
+      const err = document.getElementById('err');
+      const btn = document.getElementById('submitBtn');
+      err.innerHTML = '';
+      btn.disabled = true;
+      btn.textContent = '生成中…';
+      const fd = new FormData();
+      fd.append('message', document.getElementById('msg').value);
+      fd.append('work_date', document.getElementById('workDate').value);
+      fd.append('job_title', document.getElementById('job').value.trim());
+      fd.append('company', document.getElementById('company').value.trim());
+      if (fromModal) fd.append('force', '1');
+      const files = document.getElementById('files').files;
+      for (const f of files) fd.append('files', f);
+      try {
+        const r = await fetch('/api/chat', { method: 'POST', body: fd });
+        const text = await r.text();
+        const data = JSON.parse(text);
+        if (data.status === 'needs_clarification') {
+          openModal();
+          if (data.parsed && data.parsed.work_date) document.getElementById('mDate').value = data.parsed.work_date;
+          if (data.parsed && data.parsed.job_title) document.getElementById('mJob').value = data.parsed.job_title;
+          if (data.parsed && data.parsed.company) document.getElementById('mCompany').value = data.parsed.company;
+          return;
+        }
+        if (!r.ok) throw new Error(data.detail || text);
+        lastData = data;
+        activeSrc = null;
+        renderResult(data);
+        await loadSuggestions();
+        if (document.getElementById('job').value.trim() || document.getElementById('company').value.trim()) {
+          await saveProfile();
+        }
+      } catch (e) {
+        err.innerHTML = '<div class="err">' + esc(String(e.message || e)) + '</div>';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '提交并生成';
+      }
+    }
+
+    function asItem(x) {
+      if (typeof x === 'string') return { text: x, source_index: null, source_quote: '' };
+      return x || {};
+    }
+
+    function clearSrc() { activeSrc = null; if (lastData) renderResult(lastData); }
+    function jumpSrc(idx) { activeSrc = idx; if (lastData) renderResult(lastData); }
+
+    function rowsByCategory(rows) {
+      const m = {};
+      (rows || []).forEach(r => { (m[r.category] = m[r.category] || []).push(r); });
+      return m;
+    }
+
+    function renderKnowledgeList(items) {
+      return (items || []).map(raw => {
+        const it = asItem(raw);
+        let h = `<div class="k-item">`;
+        h += `<div>${esc(it.text)}</div>`;
+        if (it.source_index) h += `<button type="button" class="src-btn" onclick="jumpSrc(${it.source_index})">查看原文 [S${it.source_index}]</button>`;
+        if (it.source_quote) h += `<div class="k-quote">「${esc(it.source_quote)}」</div>`;
+        return h + '</div>';
+      }).join('') || '<p class="muted">（空）</p>';
+    }
+
+    function renderKnowledgeListEditable(items, selectable) {
+      const canPick = selectable !== false;
+      return (items || []).map(it => {
+        const checked = canPick && it.id && selectedKiIds.has(it.id) ? ' checked' : '';
+        let h = `<div class="k-item" data-kiid="${canPick && it.id ? it.id : ''}">`;
+        if (canPick && it.id) h += `<label><input type="checkbox" class="k-pick" data-id="${it.id}"${checked} onchange="toggleKiSelect('${it.id}', this.checked)"/> 选中</label>`;
+        h += `<div>${esc(it.text)}</div>`;
+        if (it.source_index) h += `<button type="button" class="src-btn" onclick="jumpSrc(${it.source_index})">查看原文 [S${it.source_index}]</button>`;
+        if (it.source_quote) h += `<div class="k-quote">「${esc(it.source_quote)}」</div>`;
+        if (it.id) {
+          h += `<div class="k-actions">`;
+          h += `<button type="button" class="btn btn-sm" onclick="traceKiItem('${it.id}')">追溯原文</button>`;
+          h += `<button type="button" class="btn btn-sm" onclick="editKiItem('${it.id}')">编辑</button>`;
+          h += `<button type="button" class="btn btn-sm hist-del" onclick="deleteKiItem('${it.id}')">删除</button>`;
+          h += `</div>`;
+        } else {
+          h += `<p class="muted" style="font-size:.8rem;margin:4px 0 0">无索引，请到「历史知识点」点「同步索引」</p>`;
+        }
+        return h + '</div>';
+      }).join('') || '<p class="muted">（空）</p>';
+    }
+
+    async function reloadCurrentSession() {
+      if (!currentSessionId) return;
+      await openHistory(currentSessionId);
+    }
+
+    async function editKiItem(itemId) {
+      const row = (lastData && lastData.knowledge_rows || []).find(r => r.id === itemId);
+      const text = prompt('修改知识点正文', row ? row.text : '');
+      if (text === null || !text.trim()) return;
+      const quote = prompt('修改原文摘录（可留空）', row ? (row.source_quote || '') : '');
+      try {
+        const r = await fetch('/api/history/items/' + itemId, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: text.trim(), source_quote: quote === null ? (row && row.source_quote) || '' : quote.trim() }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || '保存失败');
+        alert('已保存，并同步到知识库索引');
+        if (currentSessionId) await reloadCurrentSession();
+        await refreshHistBrowse();
+      } catch (e) {
+        alert(String(e.message || e));
+      }
+    }
+
+    async function deleteKiItem(itemId) {
+      if (!confirm('确定删除该知识点？将同步更新知识库。')) return;
+      try {
+        const r = await fetch('/api/history/items/' + itemId, { method: 'DELETE' });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || '删除失败');
+        selectedKiIds.delete(itemId);
+        if (currentSessionId) await reloadCurrentSession();
+        await refreshHistBrowse();
+        updateKiSelectBar();
+      } catch (e) {
+        alert(String(e.message || e));
+      }
+    }
+
+    async function deleteSessionById(sessionId) {
+      if (!confirm('确定删除整条沉淀记录？删除后不可恢复（含 Word 导出与知识库索引）。')) return;
+      try {
+        const r = await fetch('/api/history/' + sessionId, { method: 'DELETE' });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || '删除失败');
+        if (currentSessionId === sessionId) {
+          currentSessionId = null;
+          lastData = null;
+          document.getElementById('histDetail').innerHTML = '<p class="muted">已删除</p>';
+        }
+        await loadHistory();
+        await refreshHistBrowse();
+      } catch (e) {
+        alert(String(e.message || e));
+      }
+    }
+
+    async function deleteCurrentSession() {
+      if (currentSessionId) await deleteSessionById(currentSessionId);
+    }
+
+    async function traceKiItem(itemId) {
+      try {
+        const r = await fetch('/api/knowledge/items/' + itemId + '/trace');
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || '追溯失败');
+        if (data.source_segment) {
+          const hist = await (await fetch('/api/history/' + data.session_id)).json();
+          currentSessionId = data.session_id;
+          lastData = {
+            session_id: data.session_id,
+            day: data.day,
+            result: hist.result,
+            source: hist.source,
+            job_title: hist.job_title,
+            knowledge_rows: hist.knowledge_rows || [],
+            downloads: hist.downloads,
+          };
+          activeSrc = data.item.source_index;
+          switchTab('hist');
+          renderResult(lastData, 'histDetail');
+          return;
+        }
+        alert('摘录：' + (data.source_quote || '无') + '\n\n请从左侧打开该条沉淀查看全文。');
+        openHistory(data.session_id);
+      } catch (e) {
+        alert(String(e.message || e));
+      }
+    }
+
+    async function reexpandKnowledge() {
+      if (!currentSessionId) { alert('请先选择一条完整记录'); return; }
+      try {
+        const r = await fetch('/api/history/' + currentSessionId + '/reexpand-knowledge', { method: 'POST' });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || '补拆失败');
+        alert('已补拆，共 ' + (data.knowledge_count || '?') + ' 条知识点');
+        await openHistory(currentSessionId);
+      } catch (e) {
+        alert(String(e.message || e));
+      }
+    }
+
+    async function generateWordDocs() {
+      if (!currentSessionId) { alert('请先选择一条完整记录'); return; }
+      try {
+        const r = await fetch('/api/history/' + currentSessionId + '/generate-docs', { method: 'POST' });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || '生成失败');
+        alert('Word 已生成，可点击下载链接');
+        await openHistory(currentSessionId);
+      } catch (e) {
+        alert(String(e.message || e));
+      }
+    }
+
+    function renderSource(source) {
+      if (!source || !source.segments || !source.segments.length) return '<p class="muted">无原文</p>';
+      const list = activeSrc ? source.segments.filter(s => s.index === activeSrc) : source.segments;
+      let head = activeSrc
+        ? `<p class="muted">仅 [S${activeSrc}]。<button type="button" class="src-btn" onclick="clearSrc()">返回全部</button></p>`
+        : '<p class="muted">点击「查看原文」只显示该段（含图片）。</p>';
+      return head + list.map(s => {
+        const imgs = (s.images || []).map(img => img.url ? `<img class="src-img" src="${img.url}"/>` : '').join('');
+        return `<div class="src-seg hl" id="src-seg-${s.index}"><div class="src-head">[S${s.index}]</div><pre class="src-body">${esc(s.text)}</pre>${imgs}</div>`;
+      }).join('');
+    }
+
+    function renderResult(data, targetId) {
+      if (targetId) resultTarget = targetId;
+      const box = document.getElementById(targetId || resultTarget || 'out');
+      if (!box) return;
+      if (!data || !data.result) {
+        box.innerHTML = '<p class="muted">无生成内容</p>';
+        return;
+      }
+      const r = data.result;
+      const k = r.knowledge || {};
+      const g = r.growth_review || {};
+      const o = r.optimization || { business_supplements: [] };
+      let left = `<p class="muted">工作日期：${esc(data.work_date_label || data.day || '')} · ${esc(data.job_title || '')}</p>`;
+      const hasRich = Object.values(k).some(arr => (arr||[]).some(x => {
+        const t = typeof x === 'string' ? x : (x && x.text);
+        return t && String(t).length > 20;
+      }));
+      if (!hasRich) {
+        left += '<p class="err" style="background:#fffbeb;border-color:#fcd34d;color:#92400e">本条知识点较简略，建议在左侧选择带 📄 的 Word 记录查看完整萃取。</p>';
+      }
+      const onHist = targetId === 'histDetail';
+      left += '<h2>一、知识点</h2><p class="muted" style="font-size:.82rem">' +
+        (onHist ? '可勾选后点顶部「进入修改建议」；亦可编辑/删除，保存后同步索引与向量库。' : '每条可编辑/删除，保存后同步 SQLite 索引与向量知识库。') + '</p>';
+      const rowsMap = rowsByCategory(data.knowledge_rows);
+      for (const [key, label] of Object.entries(CAT_LABEL)) {
+        const rows = rowsMap[key];
+        left += `<h3>${label}</h3>` + (rows && rows.length ? renderKnowledgeListEditable(rows, onHist) : renderKnowledgeList(k[key]));
+      }
+      if (data.session_id && (targetId === 'histDetail' || resultTarget === 'histDetail')) {
+        left += `<p style="margin-top:14px"><button type="button" class="btn btn-sm" onclick="reexpandKnowledge()">补拆多案例知识点</button> `;
+        left += `<button type="button" class="btn hist-del" onclick="deleteCurrentSession()">删除整条记录</button></p>`;
+      }
+      left += '<h2>二、个人复盘</h2>';
+      [['【1. 今日工作精炼提炼】', g.module1_today_refine],['【2. 当日复盘 & 核心收获】', g.module2_summary],['【3. 能力短板 & 待提升拆解】', g.module3_shortage],['【4. 下一步优化 & 落地建议】', g.module4_suggest],['【5. 能力标签】', g.module5_tags]].forEach(([t,v]) => {
+        left += `<h3>${t}</h3><p>${esc(v || '')}</p>`;
+      });
+      if (g.structured_json) {
+        left += '<h3>标准 JSON</h3><pre class="json">' + esc(JSON.stringify(g.structured_json, null, 2)) + '</pre>';
+      }
+      left += '<h2>三、优化建议</h2>';
+      (o.business_supplements||[]).forEach(x => { left += `<p>· ${esc(x.direction)} — ${esc(x.example)}</p>`; });
+      if (data.downloads) {
+        left += `<p><a href="${data.downloads.knowledge_docx}">下载知识点 Word</a> · <a href="${data.downloads.review_docx}">下载复盘 Word</a></p>`;
+      } else if (data.session_id) {
+        left += `<p><button type="button" class="btn btn-sm" onclick="generateWordDocs()">生成 Word 导出</button> <span class="muted">（可选，不影响知识点入库）</span></p>`;
+      }
+      const html = `<div class="out-split"><div class="out-main">${left}</div><div class="out-source"><h2>输入原文</h2>${renderSource(data.source)}</div></div>`;
+      box.innerHTML = html;
+    }
+
+    async function trySyncIndex() {
+      try {
+        const r = await fetch('/api/knowledge/sync', { method: 'POST' });
+        if (r.ok) return await r.json();
+      } catch (_) { /* 旧版后端无 sync 接口时忽略 */ }
+      return null;
+    }
+
+    async function syncKnowledgeIndex() {
+      const el = document.getElementById('histBrowseList');
+      el.innerHTML = '<p class="muted">正在同步知识点索引…</p>';
+      try {
+        const data = await trySyncIndex();
+        const n = data ? data.indexed_count : (await (await fetch('/api/health')).json()).knowledge_indexed;
+        document.getElementById('histBrowseMeta').textContent = `索引 ${n ?? 0} 条`;
+        await loadKnowledge(true);
+      } catch (e) {
+        el.innerHTML = '<div class="err">' + esc(String(e.message || e)) + '</div>';
+      }
+    }
+
+    async function loadPersonalBrowse() {
+      const q = document.getElementById('kbQ').value.trim().toLowerCase();
+      const from = document.getElementById('kbFrom').value;
+      const to = document.getElementById('kbTo').value;
+      const el = document.getElementById('histBrowseList');
+      const meta = document.getElementById('histBrowseMeta');
+      el.innerHTML = '<p class="muted">加载中…</p>';
+      try {
+        const r = await fetch('/api/history');
+        const data = await r.json();
+        let items = data.items || [];
+        if (from) items = items.filter(it => it.day >= from);
+        if (to) items = items.filter(it => it.day <= to);
+        if (q) {
+          items = items.filter(it => {
+            const blob = (it.user_message_preview || '') + (it.day || '') + (it.job_title || '');
+            return blob.toLowerCase().includes(q);
+          });
+        }
+        meta.textContent = `共 ${items.length} 条复盘`;
+        if (!items.length) {
+          el.innerHTML = '<p class="muted">无匹配复盘。可清除日期或先在「当日沉淀」生成。</p>';
+          return;
+        }
+        const details = await Promise.all(items.slice(0, 80).map(async it => {
+          try {
+            const rr = await fetch('/api/history/' + it.id);
+            return rr.ok ? await rr.json() : null;
+          } catch { return null; }
+        }));
+        el.innerHTML = details.filter(Boolean).map(row => {
+          const g = (row.result && row.result.growth_review) || {};
+          const tags = (g.structured_json && g.structured_json.tags) || g.module5_tags || '';
+          const tagList = Array.isArray(tags) ? tags : String(tags || '').split(/[,，、]/).map(s => s.trim()).filter(Boolean);
+          const blocks = [
+            ['今日工作精炼提炼', g.module1_today_refine],
+            ['当日复盘 & 核心收获', g.module2_summary],
+            ['能力短板 & 待提升拆解', g.module3_shortage],
+          ].filter(([, v]) => v && String(v).trim());
+          return `<div class="review-card" onclick="openHistory('${row.id}')">
+            <div class="ki-card-top"><h4>${esc(row.day || '')}</h4><span class="ki-card-tag">${esc(row.job_title || '复盘')}</span></div>
+            ${blocks.map(([t, v]) => `<div class="review-block"><strong>${esc(t)}</strong>${esc(String(v).slice(0, 280))}${String(v).length > 280 ? '…' : ''}</div>`).join('')}
+            ${tagList.length ? `<div class="ki-card-tags">${tagList.slice(0, 6).map(t => `<span class="ki-mini-tag">${esc(t)}</span>`).join('')}</div>` : ''}
+          </div>`;
+        }).join('');
+      } catch (e) {
+        el.innerHTML = '<div class="err">' + esc(String(e.message || e)) + '</div>';
+        meta.textContent = '';
+      }
+    }
+
+    async function loadKnowledge(skipSync) {
+      const q = document.getElementById('kbQ').value.trim();
+      const cat = document.getElementById('kbCat').value;
+      const pool = document.getElementById('kbPool').value;
+      const from = document.getElementById('kbFrom').value;
+      const to = document.getElementById('kbTo').value;
+      let url = `/api/knowledge/browse?limit=200&q=${encodeURIComponent(q)}`;
+      if (cat) url += `&category=${cat}`;
+      if (pool) url += `&pool=${pool}`;
+      if (from) url += `&day_from=${from}`;
+      if (to) url += `&day_to=${to}`;
+      const el = document.getElementById('histBrowseList');
+      const meta = document.getElementById('histBrowseMeta');
+      if (!skipSync) el.innerHTML = '<p class="muted">查询中…</p>';
+      try {
+        if (!skipSync) await trySyncIndex();
+        const r = await fetch(url);
+        const text = await r.text();
+        let data;
+        try { data = JSON.parse(text); } catch { throw new Error('接口返回异常，请重启后端后重试'); }
+        if (!r.ok) {
+          if (r.status === 404) {
+            throw new Error('接口不存在(404)：请关闭旧后端并重新启动 uvicorn，再打开 http://127.0.0.1:8000/docs 确认有 GET /api/knowledge/browse');
+          }
+          throw new Error(data.detail || text.slice(0, 200));
+        }
+        if (!data.items || !data.items.length) {
+          let msg = '无匹配知识点';
+          if (from || to) msg += '。请点「清除日期」或「同步索引」';
+          else msg += '。请点「同步索引」或先在「当日沉淀」生成';
+          if (data.backfilled > 0) msg += `（刚同步 ${data.backfilled} 条）`;
+          meta.textContent = `索引约 ${data.indexed_count ?? 0} 条`;
+          el.innerHTML = '<p class="muted">' + esc(msg) + '</p>';
+          return;
+        }
+        let metaTxt = `共 ${data.count} 条`;
+        if (data.search_mode === 'vector') metaTxt += ' · 向量检索';
+        if (data.backfilled > 0) metaTxt += ` · 刚同步 ${data.backfilled} 条`;
+        meta.textContent = metaTxt;
+        el.innerHTML = data.items.map(it => {
+          const tagCls = catTagClass(it.category);
+          const label = CAT_LABEL[it.category] || it.knowledge_type || it.category;
+          const tags = [];
+          try {
+            const tt = typeof it.topic_tags_json === 'string' ? JSON.parse(it.topic_tags_json || '[]') : (it.topic_tags || []);
+            if (Array.isArray(tt)) tags.push(...tt);
+          } catch (_) {}
+          if (it.industry) tags.push(it.industry);
+          if (it.job_role) tags.push(it.job_role);
+          const checked = selectedKiIds.has(it.id) ? ' checked' : '';
+          const sel = selectedKiIds.has(it.id) ? ' sel' : '';
+          return `<div class="ki-card${sel}" data-kiid="${it.id}">
+            <label style="display:block;margin-bottom:6px;font-size:.82rem">
+              <input type="checkbox" class="k-pick" data-id="${it.id}"${checked} onchange="event.stopPropagation();toggleKiSelect('${it.id}', this.checked)"/> 选中
+            </label>
+            <div class="ki-card-top">
+              <span class="ki-card-tag ${tagCls}">${esc(label)}</span>
+              <span class="ki-card-date">${esc(it.day)}</span>
+            </div>
+            <div class="ki-card-body" onclick="openKbSession('${it.session_id}', ${it.source_index || 'null'})">${esc(it.text)}</div>
+            ${it.source_quote ? `<div class="k-quote">「${esc(it.source_quote)}」</div>` : ''}
+            ${tags.length ? `<div class="ki-card-tags">${[...new Set(tags)].slice(0, 8).map(t => `<span class="ki-mini-tag">${esc(t)}</span>`).join('')}</div>` : ''}
+            <div class="kb-actions" style="margin-top:8px">
+              <button type="button" class="btn btn-sm" onclick="event.stopPropagation();traceKiItem('${it.id}')">追溯原文</button>
+              <button type="button" class="btn btn-sm" onclick="event.stopPropagation();editKiItem('${it.id}')">编辑</button>
+              <button type="button" class="btn btn-sm hist-del" onclick="event.stopPropagation();deleteKiItem('${it.id}')">删除</button>
+            </div>
+          </div>`;
+        }).join('');
+      } catch (e) {
+        el.innerHTML = '<div class="err">' + esc(String(e.message || e)) + '</div>';
+        meta.textContent = '';
+      }
+    }
+
+    async function openKbSession(sessionId, sourceIndex) {
+      const r = await fetch('/api/history/' + sessionId);
+      const data = await r.json();
+      currentSessionId = sessionId;
+      lastData = {
+        session_id: data.id,
+        day: data.day,
+        result: data.result,
+        source: data.source,
+        job_title: data.job_title,
+        knowledge_rows: data.knowledge_rows || [],
+        downloads: data.downloads || null,
+      };
+      activeSrc = sourceIndex;
+      if (activeTab !== 'hist') switchTab('hist');
+      renderResult(lastData, 'histDetail');
+      setTimeout(() => {
+        const seg = document.getElementById('src-seg-' + sourceIndex);
+        if (seg) seg.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 120);
+    }
+
+    async function loadHistory() {
+      const r = await fetch('/api/history');
+      const data = await r.json();
+      const byDay = {};
+      (data.items||[]).forEach(it => { (byDay[it.day]=byDay[it.day]||[]).push(it); });
+      let html = '';
+      Object.keys(byDay).sort().reverse().forEach(day => {
+        html += `<div class="hist-day">${day}</div>`;
+        byDay[day].forEach(it => {
+          const prev = (it.user_message_preview||'').slice(0, 36);
+          const icon = (it.file1 || (it.user_message_preview||'').includes('.docx')) ? '📄' : '📝';
+          html += `<div class="hist-row"><button type="button" class="hist-item" onclick="openHistory('${it.id}')">${icon} ${esc(prev)}…</button>`;
+          html += `<button type="button" class="btn btn-sm hist-del" onclick="deleteSessionById('${it.id}')">删</button></div>`;
+        });
+      });
+      document.getElementById('histList').innerHTML = html || '<p class="muted">暂无</p>';
+    }
+
+    async function openHistory(id) {
+      const r = await fetch('/api/history/' + id);
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || '加载失败');
+      currentSessionId = id;
+      lastData = {
+        session_id: data.id,
+        day: data.day,
+        result: data.result,
+        source: data.source,
+        job_title: data.job_title,
+        knowledge_rows: data.knowledge_rows || [],
+        downloads: data.downloads || null,
+      };
+      activeSrc = null;
+      renderResult(lastData, 'histDetail');
+    }
+
+    loadSuggestions();
+    loadProfile();
+    checkApiConfigured();
+    updateKiSelectBar();
+  </script>
+</body>
+</html>

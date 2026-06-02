@@ -1,0 +1,37 @@
+# 密钥与本地配置（每人自行复制 .env.example → .env）
+backend/.env
+.env
+.env.local
+*.env.local
+
+# 用户数据（SQLite、向量、导出、图片）
+backend/data/
+**/data/app.db
+**/user_llm_settings.json
+**/data/chroma/
+**/data/exports/
+**/data/media/
+**/data/generated/
+# 也可放在任意盘符，例如 E:/work-exp-agent-data — 勿提交
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Node / 前端构建
+frontend/node_modules/
+frontend/dist/
+
+# 测试产物
+backend/_test_*
+backend/_chat_resp.json
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

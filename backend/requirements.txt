@@ -1,0 +1,11 @@
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+python-multipart==0.0.17
+httpx==0.28.1
+pydantic==2.10.3
+pydantic-settings==2.6.1
+python-docx==1.1.2
+pypdf==5.1.0
+# 可选：Windows 需安装 C++ Build Tools 才能 pip 安装 chromadb
+# chromadb==0.5.23
+aiosqlite==0.20.0
