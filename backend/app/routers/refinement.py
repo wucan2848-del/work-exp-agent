@@ -53,7 +53,9 @@ async def get_thread(thread_id: str):
         "messages": messages,
         "context_display": ctx,
         "proposed_preview": prop.get("proposed_knowledge") if isinstance(prop, dict) else None,
+        "mistake_summary": prop.get("mistake_summary") if isinstance(prop, dict) else "",
         "lesson_draft": prop.get("lesson_draft") if isinstance(prop, dict) else "",
+        "lesson_struct": prop.get("lesson_struct") if isinstance(prop, dict) else None,
         "remove_item_ids": prop.get("remove_item_ids") if isinstance(prop, dict) else [],
         "ready_to_confirm": bool(prop.get("ready_to_confirm")) if isinstance(prop, dict) else False,
     }

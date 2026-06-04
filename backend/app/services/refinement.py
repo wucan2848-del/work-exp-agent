@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from typing import Any
 
@@ -24,11 +23,20 @@ CATEGORY_LABELS: dict[str, str] = {
     "communication": "沟通技巧层",
 }
 
-REFINE_SYSTEM = """你是「知识点拆解顾问」。用户认为当前选中的知识点划分不合理，会说明希望「合并为一条总括」或「拆成多条分点」。
+REFINE_SYSTEM = """你是「知识点拆解顾问」。用户认为当前选中的知识点划分不合理，会说明错在哪里、希望如何拆分或合并。
 
 你必须只输出合法 JSON：
 {
-  "assistant_message": "给用户的中文回复，说明你的拆分方案并提问确认",
+  "assistant_message": "给用户的中文回复（见下方格式要求）",
+  "mistake_summary": "上次划分错在哪里（一句话，必须具体）",
+  "lesson_draft": "一条可写入长期记忆的拆解规则（一句话，Agent 能直接执行）",
+  "lesson_struct": {
+    "trigger_scenes": ["触发场景关键词，如 prompt/用户输入/失败案例"],
+    "mistake_pattern": "错误划分模式描述",
+    "correct_rule": "正确划分规则（与 lesson_draft 一致或更细）",
+    "example_wrong": "错误表述或划分示例（来自当前选中条目）",
+    "example_right": "修改后应采用的表述或划分示例"
+  },
   "proposed_knowledge": {
     "business_rules": [{"text":"", "source_index": 5, "source_quote":"对应原文摘录", "topic_tags": []}],
     "optimization_methods": [],
@@ -36,17 +44,22 @@ REFINE_SYSTEM = """你是「知识点拆解顾问」。用户认为当前选中�
     "communication": []
   },
   "remove_item_ids": ["要删除的旧知识点 id"],
-  "lesson_draft": "一条可写入长期记忆的拆解规则（一句话）",
   "ready_to_confirm": false
 }
 
+【assistant_message 格式 — 每次回复必须包含以下三段，禁止空泛地说「我会总结教训」而不写出内容】
+1）【错误原因】mistake_summary 的展开说明
+2）【本则教训】lesson_draft + lesson_struct.correct_rule
+3）【拟修改方案】逐条列出 proposed_knowledge 中将要写入的 text（含 [Sx]），并问用户是否确认
+
 规则：
-1）结合【选中知识点】【相关原文分段】【对话历史】理解用户意图。
-2）同一段原文里并列多个案例/警示/分点：要么拆成多条（每条独立 text+source_quote），要么一条总括且 topic_tags 含「综合复盘」——按用户建议执行。
-3）proposed_knowledge 只写本次调整后的完整四层数组（可空数组），每条必须有 source_index、source_quote。
-4）remove_item_ids 列出被替换掉的旧条目 id。
-5）用户明确说「可以」「确认」「就按这个」时设 ready_to_confirm=true。
-6）lesson_draft 总结本次教训，便于以后自动拆解（如：失败分析段按每条警示拆成独立知识点）。
+1）结合【选中知识点】【相关原文分段】【对话历史】理解用户意图；用户指出语义错误时，必须修正表述而非仅换词。
+2）用户说明问题后，必须同时给出 mistake_summary、lesson_draft、lesson_struct、proposed_knowledge，不可只回复空话。
+3）同一段原文里并列多个案例/警示/分点：按用户建议拆成多条或一条总括（topic_tags 含「综合复盘」）。
+4）proposed_knowledge 只写本次调整后的完整四层数组（可空数组），每条必须有 source_index、source_quote。
+5）remove_item_ids 列出被替换掉的旧条目 id。
+6）用户明确说「可以」「确认」「就按这个」时设 ready_to_confirm=true。
+7）lesson_struct 各字段必填；example_wrong/example_right 必须基于当前对话中的真实内容。
 """
 
 
@@ -142,6 +155,104 @@ def _build_context(session_row: dict, items: list[dict], segments: list[dict]) -
     return "\n".join(parts)
 
 
+def _format_proposed_lines(pk: dict[str, Any] | None) -> str:
+    if not isinstance(pk, dict):
+        return ""
+    lines: list[str] = []
+    for key, label in CATEGORY_LABELS.items():
+        arr = pk.get(key) or []
+        if not arr:
+            continue
+        lines.append(f"{label}：")
+        for x in arr:
+            if isinstance(x, str):
+                lines.append(f"  · {x}")
+                continue
+            if not isinstance(x, dict):
+                continue
+            si = f" [S{x.get('source_index')}]" if x.get("source_index") else ""
+            lines.append(f"  · {(x.get('text') or '').strip()}{si}")
+            q = (x.get("source_quote") or "").strip()
+            if q:
+                lines.append(f"    摘录：{q[:120]}")
+    return "\n".join(lines)
+
+
+def _normalize_lesson_struct(data: dict[str, Any]) -> dict[str, Any]:
+    raw = data.get("lesson_struct")
+    if not isinstance(raw, dict):
+        raw = {}
+    draft = (data.get("lesson_draft") or "").strip()
+    mistake = (data.get("mistake_summary") or "").strip()
+    triggers = raw.get("trigger_scenes") or []
+    if not isinstance(triggers, list):
+        triggers = [str(triggers)] if triggers else []
+    return {
+        "trigger_scenes": [str(t).strip() for t in triggers if str(t).strip()],
+        "mistake_pattern": (raw.get("mistake_pattern") or mistake or "").strip(),
+        "correct_rule": (raw.get("correct_rule") or draft or "").strip(),
+        "example_wrong": (raw.get("example_wrong") or "").strip(),
+        "example_right": (raw.get("example_right") or "").strip(),
+    }
+
+
+def _enrich_refine_response(data: dict[str, Any], selected_items: list[dict] | None = None) -> dict[str, Any]:
+    out = dict(data)
+    struct = _normalize_lesson_struct(out)
+    out["lesson_struct"] = struct
+
+    if not (out.get("lesson_draft") or "").strip():
+        out["lesson_draft"] = struct.get("correct_rule") or struct.get("mistake_pattern") or ""
+
+    if not (out.get("mistake_summary") or "").strip():
+        out["mistake_summary"] = struct.get("mistake_pattern") or ""
+
+    if selected_items and not struct.get("example_wrong"):
+        texts = [(it.get("text") or "").strip() for it in selected_items if (it.get("text") or "").strip()]
+        if texts:
+            struct["example_wrong"] = texts[0][:200]
+            out["lesson_struct"] = struct
+
+    msg = (out.get("assistant_message") or "").strip()
+    blocks: list[str] = []
+    if msg:
+        blocks.append(msg)
+
+    mistake = (out.get("mistake_summary") or "").strip()
+    if mistake and "错误原因" not in msg and mistake not in msg:
+        blocks.append(f"\n\n【错误原因】{mistake}")
+
+    draft = (out.get("lesson_draft") or "").strip()
+    if draft and "本则教训" not in msg and draft not in msg:
+        blocks.append(f"\n\n【本则教训】{draft}")
+
+    preview = _format_proposed_lines(out.get("proposed_knowledge"))
+    if preview and "拟修改" not in msg:
+        blocks.append(f"\n\n【拟修改方案预览】\n{preview}")
+
+    out["assistant_message"] = "".join(blocks).strip()
+    return out
+
+
+def _lesson_block_for_prompt(lessons: list[dict[str, Any]]) -> str:
+    if not lessons:
+        return ""
+    lines = ["\n【已学习的用户拆解习惯（必须参考）】"]
+    for i, l in enumerate(lessons, 1):
+        struct = db.parse_lesson_struct(l.get("rule_json"))
+        if struct:
+            scenes = "、".join(struct.get("trigger_scenes") or []) or "通用"
+            lines.append(f"{i}. 场景：{scenes}")
+            if struct.get("mistake_pattern"):
+                lines.append(f"   勿犯：{struct['mistake_pattern']}")
+            lines.append(f"   规则：{struct.get('correct_rule') or l.get('rule_text', '')}")
+            if struct.get("example_right"):
+                lines.append(f"   示例：{struct['example_right']}")
+        else:
+            lines.append(f"- {l.get('rule_text', '')}")
+    return "\n".join(lines)
+
+
 async def start_thread(session_id: str, item_ids: list[str]) -> dict[str, Any]:
     row = await db.get_session(session_id)
     if not row:
@@ -162,19 +273,17 @@ async def start_thread(session_id: str, item_ids: list[str]) -> dict[str, Any]:
     await db.create_refinement_thread(tid, session_id, item_ids, ctx)
 
     lessons = await db.list_agent_lessons(limit=12)
-    lesson_block = ""
-    if lessons:
-        lesson_block = "\n【已学习的用户习惯】\n" + "\n".join(f"- {l['rule_text']}" for l in lessons)
-
     messages = [
-        {"role": "system", "content": REFINE_SYSTEM + lesson_block},
+        {"role": "system", "content": REFINE_SYSTEM + _lesson_block_for_prompt(lessons)},
         {
             "role": "user",
             "content": ctx
-            + "\n\n用户已进入「修改建议」。请简要说明当前选中条目可能存在的划分问题，并邀请用户描述希望如何拆分或合并。",
+            + "\n\n用户已进入「修改建议」。请指出当前选中条目可能的划分/表述问题，并邀请用户说明希望如何调整。"
+            + "若已能判断明显错误，直接给出 mistake_summary、lesson_draft、lesson_struct 与 proposed_knowledge 初稿。",
         },
     ]
     data = await _chat_json(messages)
+    data = _enrich_refine_response(data, items)
     await db.add_refinement_message(tid, "assistant", data.get("assistant_message", ""))
     await db.update_refinement_proposed(tid, data)
     return {
@@ -184,7 +293,9 @@ async def start_thread(session_id: str, item_ids: list[str]) -> dict[str, Any]:
         "context_display": context_display,
         "assistant_message": data.get("assistant_message", ""),
         "proposed_preview": data.get("proposed_knowledge"),
+        "mistake_summary": data.get("mistake_summary", ""),
         "lesson_draft": data.get("lesson_draft", ""),
+        "lesson_struct": data.get("lesson_struct"),
         "ready_to_confirm": bool(data.get("ready_to_confirm")),
     }
 
@@ -212,21 +323,26 @@ async def chat_thread(thread_id: str, user_message: str) -> dict[str, Any]:
     if th.get("status") != "active":
         raise ValueError("该对话已结束")
 
+    item_ids = json.loads(th.get("item_ids_json") or "[]")
+    selected_items = []
+    for iid in item_ids:
+        it = await db.get_knowledge_item(iid)
+        if it:
+            selected_items.append(it)
+
     await db.add_refinement_message(thread_id, "user", user_message)
     history = await db.get_refinement_messages(thread_id)
     lessons = await db.list_agent_lessons(limit=12)
-    lesson_block = ""
-    if lessons:
-        lesson_block = "\n【已学习的用户习惯】\n" + "\n".join(f"- {l['rule_text']}" for l in lessons)
 
     messages: list[dict[str, str]] = [
-        {"role": "system", "content": REFINE_SYSTEM + lesson_block},
+        {"role": "system", "content": REFINE_SYSTEM + _lesson_block_for_prompt(lessons)},
         {"role": "user", "content": th.get("context_snapshot") or ""},
     ]
     for m in history:
         messages.append({"role": m["role"], "content": m["content"]})
 
     data = await _chat_json(messages)
+    data = _enrich_refine_response(data, selected_items)
     await db.add_refinement_message(thread_id, "assistant", data.get("assistant_message", ""))
     await db.update_refinement_proposed(thread_id, data)
     return {
@@ -234,7 +350,9 @@ async def chat_thread(thread_id: str, user_message: str) -> dict[str, Any]:
         "assistant_message": data.get("assistant_message", ""),
         "proposed_preview": data.get("proposed_knowledge"),
         "remove_item_ids": data.get("remove_item_ids") or [],
+        "mistake_summary": data.get("mistake_summary", ""),
         "lesson_draft": data.get("lesson_draft", ""),
+        "lesson_struct": data.get("lesson_struct"),
         "ready_to_confirm": bool(data.get("ready_to_confirm")),
     }
 
@@ -255,6 +373,10 @@ async def confirm_thread(thread_id: str, save_lesson: bool = True) -> dict[str, 
     if not row:
         raise ValueError("沉淀记录不存在")
 
+    pk = proposed.get("proposed_knowledge") or {}
+    if not any((pk.get(c) or []) for c in KNOWLEDGE_CATEGORIES):
+        raise ValueError("尚无拟修改方案，请先在对话中生成 preview 后再确认")
+
     try:
         payload = json.loads(row["result_json"])
     except json.JSONDecodeError:
@@ -268,7 +390,6 @@ async def confirm_thread(thread_id: str, save_lesson: bool = True) -> dict[str, 
     except json.JSONDecodeError:
         segments = []
 
-    pk = proposed.get("proposed_knowledge") or {}
     item_ids = json.loads(th.get("item_ids_json") or "[]")
     selected_items = []
     for iid in item_ids:
@@ -323,8 +444,14 @@ async def confirm_thread(thread_id: str, save_lesson: bool = True) -> dict[str, 
     lesson_id = None
     if save_lesson:
         draft = (proposed.get("lesson_draft") or "").strip()
-        if draft:
-            lesson_id = await db.add_agent_lesson(draft, thread_id)
+        struct = _normalize_lesson_struct(proposed)
+        if draft or struct.get("correct_rule"):
+            rule_text = draft or struct.get("correct_rule") or ""
+            lesson_id = await db.add_agent_lesson(
+                rule_text,
+                thread_id,
+                rule_json=json.dumps(struct, ensure_ascii=False),
+            )
 
     await db.set_refinement_status(thread_id, "confirmed")
     total = sum(len(v) for v in payload.get("knowledge", {}).values())

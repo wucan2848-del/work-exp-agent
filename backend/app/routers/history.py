@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.services import documents, session_edit, source_segments, storage_layout
+from app.services import documents, period_report, session_edit, source_segments, storage_layout
 from app.services.knowledge_expand import expand_knowledge_from_segments
 from app.services.date_parse import format_chinese_date
 from app.storage import db
@@ -18,11 +18,30 @@ class KnowledgeItemPatch(BaseModel):
     source_quote: str = ""
 
 
+class PeriodReportBody(BaseModel):
+    day_from: str = Field(min_length=8)
+    day_to: str = Field(min_length=8)
+
+
 @router.get("")
 async def list_history():
-    await db.backfill_knowledge_items()
-    rows = await db.list_sessions()
+    rows = await db.list_sessions_with_growth()
     return {"items": rows, "knowledge_indexed": await db.count_knowledge_items()}
+
+
+@router.post("/period-report")
+async def create_period_report(body: PeriodReportBody):
+    try:
+        return await period_report.generate_period_report(body.day_from.strip(), body.day_to.strip())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e
+
+
+@router.get("/capability-stats")
+async def get_capability_stats():
+    return await period_report.aggregate_capability_stats()
 
 
 @router.patch("/items/{item_id}")
@@ -74,8 +93,10 @@ async def get_history(session_id: str):
         segments = json.loads(seg_raw) if isinstance(seg_raw, str) else seg_raw
     except json.JSONDecodeError:
         segments = []
-    if not segments and full_text.strip():
+    if full_text.strip():
         segments = source_segments.build_source_segments(full_text)
+    elif segments:
+        segments = source_segments.refine_segments(segments)
     if segments:
         source_segments.attach_image_urls(segments, session_id)
     data["source"] = {"segments": segments or [], "full_text": full_text}

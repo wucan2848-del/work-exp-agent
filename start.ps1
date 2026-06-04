@@ -1,4 +1,6 @@
 # 工作经验积累 Agent — Windows 一键启动
+# 若 PowerShell 报「禁止运行脚本」，请双击 start.bat，或在终端执行：
+#   powershell -ExecutionPolicy Bypass -File .\start.ps1
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Backend = Join-Path $Root "backend"

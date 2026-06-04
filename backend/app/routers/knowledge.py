@@ -85,17 +85,16 @@ async def trace_knowledge_item(item_id: str):
     except json.JSONDecodeError:
         segments = []
     full_text = row.get("source_text") or ""
-    if not segments and full_text.strip():
+    if full_text.strip():
         segments = source_segments.build_source_segments(full_text)
+    elif segments:
+        segments = source_segments.refine_segments(segments)
     source_segments.attach_image_urls(segments, item["session_id"])
 
     idx = item.get("source_index")
-    matched = None
-    if idx is not None:
-        for s in segments:
-            if s.get("index") == idx:
-                matched = s
-                break
+    quote = item.get("source_quote") or ""
+    idx = source_segments.find_segment_for_quote(segments, idx, quote)
+    matched = source_segments.segment_by_index(segments, idx)
 
     return {
         "item": item,
@@ -117,10 +116,13 @@ async def browse(
     day_to: str | None = None,
     category: str | None = None,
     pool: str | None = None,
+    company: str = "",
+    job_title: str = "",
     limit: int = 200,
 ):
-    backfilled = await db.backfill_knowledge_items()
     mode = "sql"
+    co = company.strip()
+    job = job_title.strip()
     if q.strip():
         vec_items = await vectorstore.search_knowledge_items(
             q.strip(), n=limit, day_from=day_from, day_to=day_to, category=category, pool=pool
@@ -129,14 +131,18 @@ async def browse(
             items = vec_items
             mode = "vector"
         else:
-            items = await db.browse_knowledge(q, day_from, day_to, category, pool, limit)
+            items = await db.browse_knowledge(q, day_from, day_to, category, pool, co, job, limit)
     else:
-        items = await db.browse_knowledge(q, day_from, day_to, category, pool, limit)
+        items = await db.browse_knowledge(q, day_from, day_to, category, pool, co, job, limit)
+    if co:
+        items = [it for it in items if co in str(it.get("company") or "")]
+    if job:
+        items = [it for it in items if job in str(it.get("job_role") or "")]
     total = await db.count_knowledge_items()
     return {
         "count": len(items),
         "items": items,
-        "backfilled": backfilled,
+        "backfilled": 0,
         "indexed_count": total,
         "search_mode": mode,
     }

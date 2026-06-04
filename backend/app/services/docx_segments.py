@@ -98,7 +98,10 @@ def extract_segments_from_docx_bytes(
 
     for i, s in enumerate(merged, start=1):
         s["index"] = i
-    return merged
+
+    from app.services.source_segments import refine_segments
+
+    return refine_segments(merged)
 
 
 def extract_segments_from_docx_path(path: Path, media_dir: Path | None = None) -> list[dict[str, Any]]:

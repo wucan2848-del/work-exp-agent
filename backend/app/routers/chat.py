@@ -1,8 +1,9 @@
 import uuid
 from datetime import date
 from pathlib import Path
+from typing import Any
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 from app.config import settings
@@ -13,8 +14,34 @@ from app.storage import db
 router = APIRouter(prefix="/api", tags=["chat"])
 
 
+async def _finish_session_after_chat(
+    session_id: str,
+    day: str,
+    company: str,
+    job_title: str,
+    payload: dict[str, Any],
+    segments: list,
+    media_dir: Path,
+    work_d: date,
+) -> None:
+    try:
+        await vectorstore.archive_session(session_id, day, company, job_title, payload)
+    except Exception:
+        pass
+    try:
+        gen_dir = storage_layout.generated_path(session_id)
+        fn1, fn2 = documents.save_docs(
+            gen_dir, payload, company, job_title, work_d, segments, media_dir=media_dir
+        )
+        if fn1 and fn2:
+            await db.update_session_files(session_id, fn1, fn2)
+    except Exception:
+        pass
+
+
 @router.post("/chat")
 async def chat(
+    background_tasks: BackgroundTasks,
     message: str = Form(""),
     files: list[UploadFile] = File(default=[]),
     work_date: str = Form(""),
@@ -106,9 +133,6 @@ async def chat(
     )
 
     media_rel = storage_layout.media_rel(session_id)
-    word_warning: str | None = None
-    fn1, fn2 = "", ""
-    gen_rel = ""
 
     try:
         await db.insert_session_with_id(
@@ -119,8 +143,8 @@ async def chat(
             preview=message or (files[0].filename if files and getattr(files[0], "filename", None) else ""),
             result=payload,
             export_dir=media_rel,
-            file1=fn1,
-            file2=fn2,
+            file1="",
+            file2="",
             source_text=user_text,
             source_segments=segments,
             industry=industry,
@@ -129,26 +153,18 @@ async def chat(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"写入知识点失败: {e}") from e
 
-    try:
-        await vectorstore.archive_session(session_id, day, company, job_title, payload)
-    except Exception as e:
-        err_vec = str(e)
-    else:
-        err_vec = None
-
-    try:
-        gen_dir = storage_layout.generated_path(session_id)
-        fn1, fn2 = documents.save_docs(
-            gen_dir, payload, company, job_title, work_d, segments, media_dir=media_dir
-        )
-        await db.update_session_files(session_id, fn1, fn2)
-    except Exception as e:
-        word_warning = f"Word 未生成（知识点已入库）: {e}"
-
-    downloads = None
-    if fn1 and fn2:
-        base = f"/api/generated/{session_id}"
-        downloads = {"knowledge_docx": f"{base}/{fn1}", "review_docx": f"{base}/{fn2}"}
+    knowledge_rows = await db.list_knowledge_items_for_session(session_id)
+    background_tasks.add_task(
+        _finish_session_after_chat,
+        session_id,
+        day,
+        company,
+        job_title,
+        payload,
+        segments,
+        media_dir,
+        work_d,
+    )
 
     return {
         "status": "ok",
@@ -159,10 +175,12 @@ async def chat(
         "job_title": job_title,
         "result": payload,
         "source": {"segments": segments, "full_text": user_text},
-        "downloads": downloads,
-        "vector_index_warning": err_vec,
-        "word_warning": word_warning,
+        "downloads": None,
+        "vector_index_warning": None,
+        "word_warning": None,
+        "word_pending": True,
         "knowledge_saved": True,
+        "knowledge_rows": knowledge_rows,
     }
 
 

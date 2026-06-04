@@ -41,12 +41,19 @@
 
 ### 第一步：安装并启动
 
-**Windows：**
+**Windows（推荐双击 `start.bat`，不受 PowerShell 策略限制）：**
 
 ```powershell
-git clone https://github.com/你的用户名/work-exp-agent.git
 cd work-exp-agent
-.\start.ps1
+start.bat
+```
+
+或在资源管理器中**双击项目根目录的 `start.bat`**。
+
+若坚持用 PowerShell 脚本：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
 **macOS / Linux：**

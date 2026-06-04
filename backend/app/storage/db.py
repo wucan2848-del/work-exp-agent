@@ -128,6 +128,7 @@ async def _migrate(db: aiosqlite.Connection) -> None:
             """CREATE TABLE agent_lessons (
               id TEXT PRIMARY KEY,
               rule_text TEXT NOT NULL,
+              rule_json TEXT NOT NULL DEFAULT '{}',
               source_thread_id TEXT NOT NULL DEFAULT '',
               created_at TEXT NOT NULL
             )""",
@@ -160,6 +161,11 @@ async def _migrate(db: aiosqlite.Connection) -> None:
         )
         if not await cur.fetchone():
             await db.execute(ddl)
+
+    cur = await db.execute("PRAGMA table_info(agent_lessons)")
+    lcols = {row[1] for row in await cur.fetchall()}
+    if lcols and "rule_json" not in lcols:
+        await db.execute("ALTER TABLE agent_lessons ADD COLUMN rule_json TEXT NOT NULL DEFAULT '{}'")
 
 
 async def init_db() -> None:
@@ -371,10 +377,12 @@ async def browse_knowledge(
     day_to: str | None = None,
     category: str | None = None,
     pool: str | None = None,
+    company: str | None = None,
+    job_role: str | None = None,
     limit: int = 200,
 ) -> list[dict[str, Any]]:
     db_path = settings.data_dir / "app.db"
-    sql = "SELECT * FROM knowledge_items WHERE 1=1"
+    sql = "SELECT *, ROW_NUMBER() OVER (ORDER BY day DESC, category, rowid) AS seq_no FROM knowledge_items WHERE 1=1"
     params: list[Any] = []
     if keyword.strip():
         sql += " AND (text LIKE ? OR source_quote LIKE ? OR knowledge_type LIKE ?)"
@@ -392,6 +400,12 @@ async def browse_knowledge(
     if pool in ("short", "long"):
         sql += " AND retention = ?"
         params.append(pool)
+    if company and company.strip():
+        sql += " AND company LIKE ?"
+        params.append(f"%{company.strip()}%")
+    if job_role and job_role.strip():
+        sql += " AND job_role LIKE ?"
+        params.append(f"%{job_role.strip()}%")
     sql += " ORDER BY day DESC, category LIMIT ?"
     params.append(limit)
 
@@ -400,9 +414,11 @@ async def browse_knowledge(
         cur = await db.execute(sql, params)
         rows = await cur.fetchall()
         out = []
-        for r in rows:
+        for i, r in enumerate(rows, 1):
             d = dict(r)
             d["topic_tags"] = json.loads(d.pop("topic_tags_json", "[]") or "[]")
+            if d.get("seq_no") is None:
+                d["seq_no"] = i
             out.append(d)
         return out
 
@@ -482,6 +498,67 @@ async def list_sessions(limit: int = 200) -> list[dict[str, Any]]:
         return [dict(r) for r in rows]
 
 
+async def list_sessions_with_growth(limit: int = 200) -> list[dict[str, Any]]:
+    """列表用：附带复盘摘要字段，避免前端逐条拉完整 history。"""
+    db_path = settings.data_dir / "app.db"
+    async with aiosqlite.connect(db_path) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            """
+            SELECT id, day, created_at, company, job_title, user_message_preview, export_dir, file1, file2,
+              json_extract(result_json, '$.growth_review.module1_today_refine') AS g_m1,
+              json_extract(result_json, '$.growth_review.module2_summary') AS g_m2,
+              json_extract(result_json, '$.growth_review.module3_shortage') AS g_m3,
+              json_extract(result_json, '$.growth_review.module5_tags') AS g_m5,
+              json_extract(result_json, '$.growth_review.structured_json') AS g_struct
+            FROM sessions ORDER BY created_at DESC LIMIT ?
+            """,
+            (limit,),
+        )
+        rows = await cur.fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            struct = {}
+            try:
+                raw = d.pop("g_struct", None)
+                if raw:
+                    struct = json.loads(raw) if isinstance(raw, str) else raw
+            except json.JSONDecodeError:
+                struct = {}
+            d["growth_preview"] = {
+                "module1_today_refine": d.pop("g_m1", None) or "",
+                "module2_summary": d.pop("g_m2", None) or "",
+                "module3_shortage": d.pop("g_m3", None) or "",
+                "module5_tags": d.pop("g_m5", None) or "",
+                "structured_json": struct if isinstance(struct, dict) else {},
+            }
+            out.append(d)
+        return out
+
+
+async def list_sessions_in_range(
+    day_from: str,
+    day_to: str,
+    limit: int = 120,
+) -> list[dict[str, Any]]:
+    db_path = settings.data_dir / "app.db"
+    async with aiosqlite.connect(db_path) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            """
+            SELECT id, day, created_at, company, job_title, user_message_preview,
+                   result_json, export_dir, file1, file2
+            FROM sessions
+            WHERE day >= ? AND day <= ?
+            ORDER BY day ASC
+            LIMIT ?
+            """,
+            (day_from, day_to, limit),
+        )
+        return [dict(r) for r in await cur.fetchall()]
+
+
 async def get_session(session_id: str) -> dict[str, Any] | None:
     db_path = settings.data_dir / "app.db"
     async with aiosqlite.connect(db_path) as db:
@@ -512,16 +589,19 @@ async def list_knowledge_items_for_session(session_id: str) -> list[dict[str, An
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
             """
-            SELECT * FROM knowledge_items WHERE session_id = ?
-            ORDER BY category, text
+            SELECT *, ROW_NUMBER() OVER (ORDER BY category, source_index, rowid) AS seq_no
+            FROM knowledge_items WHERE session_id = ?
+            ORDER BY category, source_index, rowid
             """,
             (session_id,),
         )
         rows = await cur.fetchall()
         out = []
-        for r in rows:
+        for i, r in enumerate(rows, 1):
             d = dict(r)
             d["topic_tags"] = json.loads(d.pop("topic_tags_json", "[]") or "[]")
+            if d.get("seq_no") is None:
+                d["seq_no"] = i
             out.append(d)
         return out
 
@@ -589,26 +669,40 @@ def today_str() -> str:
     return date.today().isoformat()
 
 
+def parse_lesson_struct(rule_json: Any) -> dict[str, Any] | None:
+    if not rule_json:
+        return None
+    try:
+        data = json.loads(rule_json) if isinstance(rule_json, str) else rule_json
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    if not any(data.get(k) for k in ("correct_rule", "mistake_pattern", "trigger_scenes")):
+        return None
+    return data
+
+
 async def list_agent_lessons(limit: int = 20) -> list[dict[str, Any]]:
     db_path = settings.data_dir / "app.db"
     async with aiosqlite.connect(db_path) as db:
         await _migrate(db)
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
-            "SELECT id, rule_text, created_at FROM agent_lessons ORDER BY created_at DESC LIMIT ?",
+            "SELECT id, rule_text, rule_json, created_at FROM agent_lessons ORDER BY created_at DESC LIMIT ?",
             (limit,),
         )
         return [dict(r) for r in await cur.fetchall()]
 
 
-async def add_agent_lesson(rule_text: str, source_thread_id: str = "") -> str:
+async def add_agent_lesson(rule_text: str, source_thread_id: str = "", rule_json: str = "{}") -> str:
     kid = str(uuid.uuid4())
     db_path = settings.data_dir / "app.db"
     async with aiosqlite.connect(db_path) as db:
         await _migrate(db)
         await db.execute(
-            "INSERT INTO agent_lessons (id, rule_text, source_thread_id, created_at) VALUES (?, ?, ?, ?)",
-            (kid, rule_text.strip(), source_thread_id, datetime.utcnow().isoformat()),
+            "INSERT INTO agent_lessons (id, rule_text, rule_json, source_thread_id, created_at) VALUES (?, ?, ?, ?, ?)",
+            (kid, rule_text.strip(), rule_json or "{}", source_thread_id, datetime.utcnow().isoformat()),
         )
         await db.commit()
     return kid

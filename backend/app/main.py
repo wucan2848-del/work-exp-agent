@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.services import runtime_config
-from app.routers import chat, history, knowledge, profile, rag_chat, refinement, settings_router
+from app.routers import chat, history, knowledge, profile, rag_chat, refinement, reports, settings_router
 from app.storage.db import init_db
 
 
@@ -31,6 +31,7 @@ app.add_middleware(
 
 app.include_router(profile.router)
 app.include_router(history.router)
+app.include_router(reports.router)
 app.include_router(knowledge.router)
 app.include_router(rag_chat.router)
 app.include_router(chat.router)
@@ -70,4 +71,5 @@ async def health():
         "data_dir": str(settings.data_dir),
         "knowledge_indexed": ki,
         "knowledge_browse_api": True,
+        "reports_api": True,
     }
